@@ -1,53 +1,56 @@
 # Bài làm Ngày 27 · FinOps
 
-Họ tên:
-Mã sinh viên:
+Họ tên: Trương Thị Thu Hà
+Mã sinh viên: 2A202603780
 
 > Trả lời ngắn gọn, dẫn số liệu bạn chạy được. Câu hỏi đầy đủ nằm trong README của từng bài.
 
 ## Bài 1 · Unit economics
 
-1. 
-2. 
-3. 
+1. Tính theo mỗi lần gọi, B (Haiku) chỉ $0.0005/call so với A (Sonnet) $0.0100/call, tức rẻ hơn **20 lần**. Tính theo ticket giải quyết xong, B tốn $0.6486/resolved ticket so với A $0.1652, tức **đắt hơn khoảng 3,9 lần**. Phần lớn tiền của B là **chi phí chuyển cho người**: 30 ticket không giải quyết × $1.50 = $45.00 trên tổng khoảng $45.40 (≈ 99%); tiền model chỉ ≈ $0.20 (4 call × $0.0005 × 100 ticket) và tiền tool ≈ $0.20.
+2. Gọi chi phí escalation là x. A = (3.2 + 8x) ÷ 92 (tiền model + tool của A là 100 × (3 × $0.01 + $0.002) = $3.20, có 8 ticket chuyển người); B = (0.4 + 30x) ÷ 70 (tiền model + tool của B là $0.40, có 30 ticket chuyển người). Cho hai vế bằng nhau: 70(3.2 + 8x) = 92(0.4 + 30x) → 187.2 = 2200x → **x ≈ $0.085/ticket**. Tức là chỉ khi chuyển cho người rẻ hơn khoảng 8,5 cent thì Haiku mới hoà Sonnet; mức giả định $1.50 cao hơn gần 18 lần nên A thắng rõ.
+3. "Requests served" và "per token" chỉ đo **chi phí đầu vào**, không đo **kết quả**. Theo hai thước đo này B trông tốt hơn A 20 lần, nhưng B cần nhiều call hơn (4 so với 3), giải quyết ít hơn (70% so với 92%) và đẩy 30 ticket sang người, nên tổng chi phí cho mỗi vấn đề được giải quyết lại cao gấp ~3,9 lần, khách cũng chờ lâu hơn. Đội vận hành nhìn số "per token" sẽ chuyển sang model rẻ rồi ngạc nhiên vì tổng hoá đơn (gồm lương người xử lý) tăng. Đơn vị đúng là **cost per resolved ticket**.
 
 ## Bài 2 · Visibility & attribution
 
-1. 
-2. 
-3. 
+1. Report showback (chỉ prod, tổng $0.3237) trả lời: tenant tốn nhất là **acme $0.1320 (40.8%)**, tiếp theo lawfirm $0.1160 (35.8%), startup_x $0.0487 (15.1%), còn **(untagged) $0.0270 (8.3%)** không biết của ai. Câu trả lời "acme tốn nhất" **chưa chắc chắn**: khoảng cách acme − lawfirm chỉ $0.0160, nhỏ hơn phần untagged $0.0270, nên nếu phần không rõ chủ thực ra thuộc lawfirm thì thứ hạng có thể đảo. Ngoài ra có 5.8% spend prod thiếu tag bắt buộc (req-007 thiếu user_id, req-008 thiếu feature). Khi báo cho CFO phải kèm cảnh báo về phần untagged này.
+2. Luật đề xuất ở gateway: (a) mỗi tenant dùng một API key riêng (virtual key của LiteLLM), gateway **tự gắn** tenant và user_id từ key đã xác thực thay vì tin client gửi lên, nên không thể thiếu tenant; (b) với env=prod, request thiếu `feature` hoặc `model` bị **từ chối với lỗi 4xx ghi rõ tag nào thiếu**; mỗi key có thể khai báo sẵn feature mặc định để client cũ không bị chặn nhầm; (c) ở dev/staging chỉ cảnh báo, không chặn; (d) triển khai 2 bước: 1–2 tuần chế độ "chỉ ghi log vi phạm" để sửa các client đang thiếu tag, sau đó mới bật chặn. Theo dõi `untagged_share` hằng ngày cho tới khi về 0.
+3. Bắt đầu bằng **showback**, vì dữ liệu tag chưa sạch (5.8% spend thiếu tag bắt buộc, 8.3% không có tenant); nếu chargeback ngay thì sẽ tính nhầm tiền cho tenant và gây tranh cãi. Rủi ro của showback: vì không trừ tiền thật nên các team/tenant ít động lực giảm chi tiêu, report dễ bị đọc rồi bỏ qua. Cách giảm rủi ro: gửi showback định kỳ kèm mục tiêu cost per resolved ticket cho từng team, rồi chuyển dần sang chargeback khi untagged_share ≈ 0.
 
 ## Bài 3 · Routing & cascade theo Pareto
 
-1. 
-2. 
-3. 
-4. 
+1. Với gate 90%, ngưỡng được chọn là **0.6**: resolution 90.5%, escalate 17.4% sang Sonnet, **$0.00199/resolved**. So với gọi thẳng Sonnet ($0.00819/resolved, resolution 98.3%) thì tiết kiệm 1 − 0.00199 ÷ 0.00819 ≈ **75.7%** (khoảng 4 lần rẻ hơn), đổi lại resolution giảm từ 98.3% xuống 90.5%.
+2. Với human_cost_usd = 1.5, ngưỡng tối ưu nhảy lên **1.0** ($0.0345/resolved, resolution 98.3%); ngưỡng 0.6 vọt lên $0.1595 (vì gần 10% ticket thất bại, mỗi ticket tốn $1.50). Gọi thẳng Sonnet còn rẻ hơn một chút: $0.0341/resolved. Lý do: mỗi ticket sai tốn $1.50, gấp khoảng 180 lần một call Sonnet (~$0.008), nên giảm số ticket thất bại quan trọng hơn hẳn tiết kiệm tiền model; mọi ticket "cứu" được bằng Sonnet đều đáng tiền. Khi có chi phí người, cascade gần như mất lợi thế.
+3. Ở **ngưỡng 1.0** cascade đắt hơn gọi thẳng Sonnet: $0.00860 so với $0.00819/resolved (+5%), với cùng resolution 98.3%. Ở ngưỡng này 100% ticket bị escalate, nên mỗi ticket **trả cả hai lần call**: tiền Haiku (đã gọi nhưng bỏ đi) cộng tiền Sonnet. Càng nhiều ticket escalate, phần tiền Haiku "lãng phí" càng lớn (ngưỡng 0.9: 70.7% escalate, $0.00620, đã sát giá Sonnet).
+4. Trước khi đưa ngưỡng 0.6 vào production cần kiểm thêm: (a) chạy trên **ticket thật** vì tập eval giả lập giả định 70% dễ/30% khó; (b) **độ tin của confidence** (calibration): Haiku tự tin cao có thật sự đúng nhiều không; (c) **biên an toàn**: 90.5% chỉ hơn cổng 0.5 điểm, cần mẫu đủ lớn và khoảng tin cậy, có thể chọn 0.7 (93.8%) cho chắc; (d) **độ trễ**: ticket escalate gọi 2 model nên p95 latency/TTFT phải vẫn qua SLO (bài 7: cascade có p95 3900 ms, sát giới hạn 4000 ms); (e) chi phí người thật; (f) chạy shadow/canary rồi theo dõi drift sau khi ship.
 
 ## Bài 4 · Prompt caching
 
-1. 
-2. 
-3. 
-4. (tuỳ chọn)
+1. Hit rate hoà vốn (Sonnet): **20.8%** với TTL 5 phút (h = (1.25 − 1) ÷ (1.25 − 0.05)) và **51.3%** với TTL 1 giờ (h = (2 − 1) ÷ (2 − 0.05)). Nên trả thêm cho TTL 1 giờ khi lưu lượng **thưa** (các request cùng prefix cách nhau hơn 5 phút nên cache 5 phút hết hạn liên tục) nhưng vẫn đều trong giờ, sao cho hit rate với TTL 1 giờ chắc chắn vượt 51.3%; ví dụ tenant nhỏ, giờ thấp điểm, agent chạy theo lịch.
+2. Cache chỉ trúng khi prefix **giống hệt từ token đầu tiên**. Đặt order ID (khác nhau theo từng khách) lên đầu thì khoá cache gồm cả order ID, nên gần như mọi request đều khác khoá: mô phỏng chỉ **2 hit / 8 miss** (2 hit là do A1, B2 quay lại), so với 9 hit / 1 miss khi đặt phần ổn định trước. Mỗi lần miss vẫn phải **ghi** 8,000 token prefix vào cache với giá 1.25 lần input, nên hit rate 20% thấp hơn mức hoà vốn 20.8% và tổng chi phí còn **cao hơn** không cache (bài 7 cho thấy ứng viên này đắt hơn baseline 11%).
+3. Với cache hit 80%, mỗi request còn $0.01004 (từ $0.02140, tức ~$64,200 → ~$30,120/tháng). Riêng output là 500 × $10 ÷ 1M = $0.005, tức khoảng **50%** chi phí request. Đòn bẩy tiếp theo là **giảm output**: yêu cầu trả lời ngắn gọn, đặt max_tokens, dùng output có cấu trúc; dùng model rẻ hơn cho phần soạn câu trả lời đơn giản (cascade như bài 3); và dùng Batch API (−50%) cho tác vụ không cần trả lời ngay.
+4. (tuỳ chọn) Không làm.
 
 ## Bài 5 · Semantic-cache trap
 
-1. 
-2. 
-3. 
-4. (tuỳ chọn)
+1. Ở ngưỡng 0.85: **8 hits, 7 false hits → false-hit rate 88%** (chỉ 1 hit đúng). Một false hit nghĩa là khách hỏi về đơn #48291 nhưng nhận câu trả lời đã cache cho đơn #48213 của người khác: sai trạng thái đơn, sai tiền hoàn, áp sai mã giảm giá, và **lộ thông tin cá nhân** (vd. cặp số điện thoại 0903123456 / 0903123465). Hậu quả là mất niềm tin, khiếu nại, có thể vi phạm quy định bảo vệ dữ liệu.
+2. Ở 0.95 số hit về **0**, tức cache vô dụng: mất luôn các paraphrase đúng (paraphrase có điểm 0.509–0.924). Ngưỡng không tách được hai nhóm vì near-miss chỉ khác vài chữ số nên **giống về chữ hơn cả paraphrase**: near-miss cao nhất 0.930 (SALE50 vs SALE20), thấp nhất 0.826; hai khoảng chồng lên nhau, nên chỉ cần hạ ngưỡng một chút là near-miss lọt lại. Lời giải đúng là thêm luật khác (entity guard): ở 0.85 với guard còn 1 hit, 0 false; ở 0.80 còn 3 hits, 0 false.
+3. Entity guard chỉ nhìn **từ có chữ số**, nên bỏ sót khác biệt không có chữ số: phủ định ("được hoàn tiền" vs "không được hoàn tiền"), ngày tháng viết bằng chữ ("mùng năm" vs "mùng sáu"), "hôm nay" vs "hôm qua", tên người/địa chỉ/sản phẩm không có số ("áo xanh" vs "áo đỏ"), và cùng câu hỏi "đơn của tôi" nhưng từ **hai khách khác nhau** (cần thêm user_id vào khoá cache).
+4. (tuỳ chọn) Không đo vì không dùng API key Gemini. Nhận định: embedding thật chấm paraphrase cao hơn, dễ khiến đội hạ ngưỡng để tăng hit rate, trong khi near-miss vẫn rất cao (chỉ khác vài chữ số) nên bẫy có thể còn nặng hơn; vẫn cần entity guard hoặc khoá cache theo user.
 
 ## Bài 6 · Log sampling
 
-1. 
-2. 
-3. 
-4. 
+1. Đo được **giảm 5.9 lần** (50,000 → 8,538 log), giữ đủ **ERROR 98/98**; ở quy mô 1M log/ngày, 4 KB/log, chi phí log giảm từ $2.10 xuống $0.36/ngày. Thấp hơn mức 10–100 lần trên slide vì dữ liệu giả lập có **khoảng 11% trace bất thường** (567/5,000 trace có WARN/ERROR, chậm hơn 10 s hoặc tốn hơn $1) bị giữ trọn 10 log; riêng nhóm này đã là 5,670 log, chỉ khoảng 2,868 log đến từ trace bình thường. Hệ thống thật khoẻ mạnh có tỉ lệ bất thường thấp hơn nhiều nên mới giảm được hàng chục lần.
+2. Dùng chung `bucket(trace_id)` thì **cả trace được giữ hoặc bỏ cùng nhau**: trace được giữ có đủ các bước, đọc được cả câu chuyện từ đầu đến cuối, và kết quả lặp lại được (cùng trace_id luôn cùng quyết định). Tung đồng xu riêng cho từng log sẽ ra các trace "rách" (giữ bước 2, mất bước 3), không debug được mà vẫn tốn tiền lưu.
+3. Head sampling quyết định **ngay khi request bắt đầu**, lúc chưa biết request sẽ chạy bao lâu hay tốn bao nhiêu. Nó sẽ chỉ giữ ngẫu nhiên khoảng 10% trace chậm (>10 s) và trace đắt (>$1), tức vứt mất khoảng 90% đúng những trace mà đội vận hành và FinOps cần xem nhất (outlier về latency và chi phí). Tail sampling chờ trace xong mới quyết nên bắt được hết.
+4. Đề xuất: (a) tăng tỉ lệ INFO/DEBUG **chỉ cho feature hoặc tenant đang điều tra**, có hạn dùng (vd. 7 ngày); (b) thay vì 10% INFO lẻ, giữ khoảng 1% trace bình thường **đầy đủ mọi mức log** để thấy pattern trọn vẹn; (c) ghi log thô vào kho rẻ (chỉ trả ingest $0.10/GB) và chỉ index phần được sample (index là khoản đắt $1.70/1M); (d) đặt trần ngân sách log theo ngày và cảnh báo khi vượt. Hiện chi phí sau sampling là $0.36/ngày so với $2.10/ngày, còn dư địa để tăng có kiểm soát.
 
 ## Bài 7 · Cut-validation gate
 
-1. 
-2. 
-3. 
-4. 
+1. Rẻ nhất là **100% Haiku** (cost −94%, $0.00049/resolved) nhưng bị loại vì eval 0.818 **dưới ngưỡng tối thiểu 0.90** (`eval_below_min`) và **giảm 0.102 so với baseline 0.920**, vượt mức cho phép 0.02 (`eval_regression`). Rẻ per call nhưng giải quyết kém, đúng bài học bài 1.
+2. Scale-to-zero giữ eval 0.920 và giảm cost 17%, nhưng **cold start** làm p95 latency 9,400 ms (SLO 4,000 ms) và p95 TTFT 8,900 ms (SLO 800 ms). Đề xuất: không tắt hẳn mà giữ **ít nhất 1 instance nhỏ luôn ấm** (min instances = 1) vào ban đêm, và **làm ấm trước** giờ có khách theo lịch lưu lượng; phần lớn số máy vẫn được tắt nên giữ được phần lớn khoản tiết kiệm, trong khi request đầu tiên không phải chờ khởi động. Cũng có thể định tuyến lưu lượng ban đêm (thấp) sang API trả theo token thay vì máy tự host.
+3. Ứng viên "bật cache nhưng order ID lên đầu" giữ nguyên eval và latency nhưng cost **tăng 11%** ($0.0091 so với $0.00819) vì hit rate thấp hơn hoà vốn mà vẫn trả phí ghi cache (bài 4). Một thay đổi mang danh "cắt chi phí" mà không giảm được chi phí thì chỉ thêm độ phức tạp và rủi ro, không có lợi ích nào bù lại; cổng phải `no_savings` để không ai ship nhầm chỉ vì tin vào tên của thay đổi.
+4. Gắn script vào **CI** (GitHub Actions như cổng eval ở Day 26): chạy cho mọi Pull Request đổi cấu hình router, ngưỡng cascade, cache, model hoặc hạ tầng serving; exit code 1 thì **chặn merge**. Chạy thêm trước mỗi lần đổi cấu hình router trên production và định kỳ trên dữ liệu mới để phát hiện drift. Quyền override chỉ dành cho người có tên trong chính sách (vd. service owner cùng FinOps owner, 2 người duyệt), bắt buộc có lý do và mã sự cố, ghi vào audit log không xoá được, có thời hạn và kèm kế hoạch theo dõi/rollback (giống `emergency-promotion-v1` ở Day 26).
+
+## Ghi chú sử dụng AI
+Dùng Claude để giải thích khái niệm, hướng dẫn từng bước và gợi ý code cho các TODO; tôi tự dán, chạy và kiểm tra từng bài (55/55 test pass). Do tay bị đau, tôi nhờ Claude soạn phần trả lời trong file này dựa trên chính số liệu tôi chạy được (cost_ledger.txt, showback.md, pareto.csv, cascade_human_1.5.txt, caching_output.txt, semantic_trap_output.txt, log_sampling_output.txt, cut_gate_results.txt); tôi đã đọc lại và đối chiếu số liệu.
